@@ -1,0 +1,61 @@
+name: AI Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: "Enter your instruction"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate AI Response
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          USER_PROMPT: ${{ inputs.prompt }}
+        run: |
+          python - <<'PY'
+          import os
+          import json
+          import urllib.request
+
+          key = os.environ["GEMINI_API_KEY"]
+          prompt = os.environ["USER_PROMPT"]
+
+          url = (
+              "https://generativelanguage.googleapis.com/"
+              "v1beta/models/gemini-2.5-flash:generateContent"
+          )
+
+          data = {
+              "contents": [{
+                  "role": "user",
+                  "parts": [{"text": prompt}]
+              }]
+          }
+
+          req = urllib.request.Request(
+              url,
+              data=json.dumps(data).encode(),
+              headers={
+                  "Content-Type": "application/json",
+                  "x-goog-api-key": key
+              },
+              method="POST"
+          )
+
+          with urllib.request.urlopen(req) as response:
+              result = json.load(response)
+
+          for candidate in result.get("candidates", []):
+              for part in candidate.get("content", {}).get("parts", []):
+                  if "text" in part and not part.get("thought"):
+                      print(part["text"])
+          PY
+          
